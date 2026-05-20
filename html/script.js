@@ -3,6 +3,8 @@ const appState = {
   state: null,
   activeCallout: null,
   trafficStop: null,
+  markedVehicle: null,
+  lastPlateCheck: null,
   dispatchOffer: null,
   records: null,
   personResults: [],
@@ -252,70 +254,140 @@ function dispatchView() {
   ]);
 }
 
+function markedVehiclePanel() {
+  const marked = appState.markedVehicle;
+  const plate = appState.lastPlateCheck;
+  const sections = [
+    el('h2', { text: 'Markiertes Fahrzeug' }),
+    marked
+      ? el('div', { class: 'list' }, [
+          row('Kennzeichen', marked.plate || '-'),
+          row('Modell', marked.model || '-'),
+          row('Entfernung', marked.distance != null ? `${Number(marked.distance).toFixed(1)} m` : '-'),
+        ])
+      : el('p', { class: 'hint', text: 'Druecke ALT, um das naechste KI-Fahrzeug vor dir zu markieren.' }),
+    el('div', { class: 'button-row' }, [
+      el('button', { class: 'primary', text: 'Naechstes scannen', onclick: () => nui('api', { action: 'scanner:mark', payload: {} }) }),
+      el('button', { text: 'Kennzeichen pruefen', disabled: !marked, onclick: () => doApi('traffic:plateCheck', {}, (resp) => { appState.lastPlateCheck = resp.profile; }) }),
+      el('button', { class: 'success', text: 'Verkehrskontrolle starten', disabled: !marked || !!appState.trafficStop, onclick: () => doApi('traffic:start', {}) }),
+      el('button', { class: 'danger', text: 'Markierung loeschen', disabled: !marked, onclick: () => nui('api', { action: 'scanner:clear', payload: {} }) }),
+    ]),
+  ];
+  if (plate) {
+    const flags = plate.flags || [];
+    sections.push(el('div', { class: 'list' }, [
+      row('Halter', plate.ownerName || '-'),
+      row('Zulassung', text(plate.registrationStatus || plate.registration)),
+      row('Versicherung', text(plate.insuranceStatus || plate.insurance)),
+      row('Gestohlen', plate.stolen ? 'ja' : 'nein'),
+      row('BOLO', plate.bolo ? 'ja' : 'nein'),
+      row('Flags', flags.length ? flags.join(', ') : 'keine'),
+      row('Letzte Sichtung', plate.lastSeen ? new Date(plate.lastSeen * 1000).toLocaleString('de-DE') : '-'),
+    ]));
+  }
+  return el('section', { class: 'panel wide' }, sections);
+}
+
 function trafficView() {
   const stop = appState.trafficStop;
   if (!stop) {
     return el('div', { class: 'grid' }, [
+      markedVehiclePanel(),
       el('section', { class: 'panel wide' }, [
-        el('h2', { text: 'Keine Verkehrskontrolle' }),
-        el('p', { class: 'hint', text: 'Markiere ein KI-Fahrzeug mit ox_target oder der Verkehrskontroll-Taste.' }),
+        el('h2', { text: 'Keine aktive Verkehrskontrolle' }),
+        el('p', { class: 'hint', text: 'Markiere ein KI-Fahrzeug (ALT) und druecke E, um die Kontrolle zu starten.' }),
+        el('p', { class: 'hint', text: 'Tastatur: ALT scannen | G Kennzeichen | E Kontrolle starten | BACKSPACE loeschen' }),
       ]),
     ]);
   }
+  const profile = stop.profile || {};
+  const vehicle = stop.vehicle || {};
+  const flags = (vehicle.flags && vehicle.flags.length) ? vehicle.flags : (stop.vehicle && stop.vehicle.flags) || [];
+  const checks = stop.checks || {};
   const reasonOptions = (appState.config.ticketReasons || []).map((reason) => el('option', { value: reason.id, text: `${reason.label} ($${reason.amount})`, 'data-amount': reason.amount, 'data-label': reason.label }));
   const chargeBoxes = (appState.config.charges || []).map((charge) =>
     el('label', { class: 'check' }, [el('input', { type: 'checkbox', class: 'chargeBox', value: charge.id }), el('span', { text: charge.label })])
   );
   return el('div', { class: 'grid' }, [
+    markedVehiclePanel(),
     el('section', { class: 'panel wide' }, [
-      el('div', { class: 'row' }, [badge('10-11', 'green'), badge(text(stop.behavior), 'amber'), badge(text(stop.status), '')]),
-      el('h2', { text: stop.plate }),
-      el('p', { class: 'hint', text: `${stop.profile.name} | ${stop.profile.dob}` }),
+      el('div', { class: 'row' }, [
+        badge('10-11', 'green'),
+        badge(text(stop.behavior), 'amber'),
+        badge(text(stop.state || stop.status), ''),
+        vehicle.stolen ? badge('GESTOHLEN', 'red') : null,
+        vehicle.bolo ? badge('BOLO', 'red') : null,
+      ].filter(Boolean)),
+      el('h2', { text: stop.plate || '-' }),
+      el('p', { class: 'hint', text: `${profile.name || '-'} | ${profile.dob || '-'}${profile.age ? ' | ' + profile.age + 'J.' : ''}` }),
       el('div', { class: 'button-row' }, [
-        el('button', { text: 'Fahrer ansprechen', onclick: () => doApi('traffic:action', { action: 'speak_driver', stopId: stop.id }) }),
-        el('button', { text: 'Kennzeichen pruefen', onclick: () => doApi('traffic:action', { action: 'plate_check', stopId: stop.id }) }),
-        el('button', { text: 'Ausweis pruefen', onclick: () => doApi('traffic:action', { action: 'id_check', stopId: stop.id }) }),
-        el('button', { text: 'Fuehrerschein pruefen', onclick: () => doApi('traffic:action', { action: 'license_check', stopId: stop.id }) }),
-        el('button', { text: 'Alkohol-/Drogentest', onclick: () => doApi('traffic:action', { action: 'sobriety_test', stopId: stop.id }) }),
-        el('button', { text: 'Fahrzeug durchsuchen', onclick: () => doApi('traffic:action', { action: 'search_vehicle', stopId: stop.id }) }),
+        el('button', { text: 'Run Plate', onclick: () => doApi('traffic:plateCheck', { plate: stop.plate }, (resp) => { appState.lastPlateCheck = resp.profile; }) }),
+        el('button', { text: 'Start Stop', disabled: true }),
+        el('button', { text: 'Request Backup', onclick: () => doApi('traffic:action', { action: 'request_backup', backupType: 'code3' }) }),
+        el('button', { text: 'Ask for ID', onclick: () => doApi('traffic:action', { action: 'ask_id' }) }),
+        el('button', { text: 'Run Driver Check', onclick: () => doApi('traffic:action', { action: 'driver_check' }) }),
+        el('button', { text: 'Breathalyzer', onclick: () => doApi('traffic:action', { action: 'breathalyzer' }) }),
+        el('button', { text: 'Drug Test', onclick: () => doApi('traffic:action', { action: 'drug_test' }) }),
+        el('button', { text: 'Search Vehicle', onclick: () => doApi('traffic:action', { action: 'search_vehicle' }) }),
       ]),
     ]),
     el('section', { class: 'panel' }, [
       el('h3', { text: 'Person' }),
       el('div', { class: 'list' }, [
-        row('Name', stop.profile.name),
-        row('Geburtsdatum', stop.profile.dob),
-        row('Fuehrerschein', text(stop.profile.licenseStatus)),
-        row('Verhalten', text(stop.behavior)),
-        row('Alkohol/Drogen', `${stop.profile.intoxication}%`),
-        row('Nervositaet', `${stop.profile.nervousness}%`),
-        row('Aggression', `${stop.profile.aggression}%`),
-        row('Haftbefehle', stop.profile.warrants && stop.profile.warrants.length ? stop.profile.warrants.join(', ') : '-'),
+        row('Name', profile.name),
+        row('Geburtsdatum', profile.dob),
+        row('Alter', profile.age),
+        row('Fuehrerschein', text(profile.licenseStatus)),
+        row('Haftbefehl-Status', text(profile.warrantStatus || (profile.warrantCount > 0 ? 'active' : 'none'))),
+        row('Verhalten', text(profile.behaviorProfile || stop.behavior)),
+        row('Bewaffnet', profile.armed ? 'ja' : 'nein'),
+        row('Schmuggelware', profile.contraband ? 'ja' : 'nein'),
+        row('Alkohol/Drogen', profile.intoxication != null ? `${profile.intoxication}%` : '-'),
+        row('Nervositaet', profile.nervousness != null ? `${profile.nervousness}%` : '-'),
+        row('Aggression', profile.aggression != null ? `${profile.aggression}%` : '-'),
+        row('Haftbefehle', profile.warrants && profile.warrants.length ? profile.warrants.join(', ') : '-'),
       ]),
     ]),
     el('section', { class: 'panel' }, [
       el('h3', { text: 'Fahrzeug' }),
       el('div', { class: 'list' }, [
-        row('Kennzeichen', stop.vehicle.plate),
-        row('Versicherung', text(stop.vehicle.insurance)),
-        row('Zulassung', text(stop.vehicle.registration)),
-        row('Gestohlen', stop.vehicle.stolen ? 'ja' : 'nein'),
+        row('Kennzeichen', vehicle.plate || stop.plate),
+        row('Modell', vehicle.model),
+        row('Halter', vehicle.ownerName),
+        row('Versicherung', text(vehicle.insuranceStatus || vehicle.insurance)),
+        row('Zulassung', text(vehicle.registrationStatus || vehicle.registration)),
+        row('Gestohlen', vehicle.stolen ? 'ja' : 'nein'),
+        row('BOLO', vehicle.bolo ? 'ja' : 'nein'),
+        row('Flags', flags.length ? flags.join(', ') : 'keine'),
+      ]),
+    ]),
+    el('section', { class: 'panel' }, [
+      el('h3', { text: 'Checks' }),
+      el('div', { class: 'list' }, [
+        row('Gespraech', checks.spoken ? 'ja' : 'nein'),
+        row('Kennzeichen', checks.plate ? 'ja' : 'nein'),
+        row('Identitaet', checks.identity ? 'ja' : 'nein'),
+        row('Nuechternheit', checks.sobriety ? 'ja' : 'nein'),
+        row('Drogentest', checks.drugs ? 'ja' : 'nein'),
+        row('Durchsuchung', checks.search ? 'ja' : 'nein'),
       ]),
     ]),
     el('section', { class: 'panel wide' }, [
       el('h3', { text: 'Massnahmen' }),
       el('div', { class: 'field-row' }, [
         el('select', { id: 'ticketReason' }, reasonOptions),
-        el('button', { text: 'Strafzettel', onclick: () => {
+        el('button', { text: 'Issue Ticket', onclick: () => {
           const selected = $('#ticketReason').selectedOptions[0];
+          if (!selected) return toast('Strafzettelgrund waehlen.', 'error');
           doApi('traffic:action', { action: 'ticket', stopId: stop.id, reason: selected.dataset.label || selected.value, amount: Number(selected.dataset.amount || 0) });
         } }),
-        el('button', { text: 'Verwarnung', onclick: () => doApi('traffic:action', { action: 'warning', stopId: stop.id }) }),
-        el('button', { text: 'Abschleppen', onclick: () => doApi('traffic:action', { action: 'tow', stopId: stop.id }) }),
-        el('button', { text: 'Freigeben', onclick: () => doApi('traffic:action', { action: 'release', stopId: stop.id }) }),
+        el('button', { text: 'Issue Warning', onclick: () => doApi('traffic:action', { action: 'warning', stopId: stop.id }) }),
+        el('button', { text: 'Tow', onclick: () => doApi('traffic:action', { action: 'tow', stopId: stop.id }) }),
+        el('button', { class: 'success', text: 'Release', onclick: () => doApi('traffic:action', { action: 'release', stopId: stop.id }) }),
       ]),
+      el('h4', { text: 'Festnahme' }),
       el('div', { class: 'checks' }, chargeBoxes),
-      el('button', { class: 'danger', text: 'Festnahme', onclick: () => {
+      el('button', { class: 'danger', text: 'Arrest', onclick: () => {
         const charges = Array.from(document.querySelectorAll('.chargeBox:checked')).map((box) => box.value);
         doApi('traffic:action', { action: 'arrest', stopId: stop.id, charges });
       } }),
@@ -491,6 +563,23 @@ function render() {
   view.appendChild(content);
 }
 
+function renderScannerHud() {
+  let hud = document.getElementById('scannerHud');
+  const marked = appState.markedVehicle;
+  if (!marked) {
+    if (hud) hud.remove();
+    return;
+  }
+  if (!hud) {
+    hud = el('div', { id: 'scannerHud', class: 'scanner-hud' });
+    document.body.appendChild(hud);
+  }
+  hud.innerHTML = '';
+  hud.appendChild(el('strong', { text: 'MARKIERT' }));
+  hud.appendChild(el('p', { text: marked.plate || '-' }));
+  hud.appendChild(el('p', { class: 'hint', text: `${marked.model || ''} | ${marked.distance != null ? Number(marked.distance).toFixed(1) + ' m' : ''}` }));
+}
+
 window.addEventListener('message', (event) => {
   const data = event.data || {};
   if (data.action === 'config') {
@@ -498,10 +587,19 @@ window.addEventListener('message', (event) => {
   } else if (data.action === 'sync') {
     appState.activeCallout = data.activeCallout || null;
     appState.trafficStop = data.trafficStop || null;
+    appState.markedVehicle = data.markedVehicle || null;
     appState.dispatchOffer = data.dispatchOffer || null;
     if (data.state) applyState(data.state);
     render();
     renderDispatchHud();
+    renderScannerHud();
+  } else if (data.action === 'scanner') {
+    appState.markedVehicle = data.marked || null;
+    renderScannerHud();
+    if (appState.tab === 'traffic') render();
+  } else if (data.action === 'scanner:plate') {
+    appState.lastPlateCheck = data.profile || null;
+    if (appState.tab === 'traffic') render();
   } else if (data.action === 'open') {
     document.body.classList.remove('closed');
     if (data.tab) appState.tab = data.tab;

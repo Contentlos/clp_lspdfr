@@ -10,11 +10,68 @@ Config.Commands = {
 
 Config.Keybinds = {
     tablet = 'F9',
-    trafficStop = 'LSHIFT',
+    trafficStop = 'E',
     interact = 'E',
     acceptDispatch = 'Y',
     rejectDispatch = 'N',
     code4 = 'END',
+    scanVehicle = 'LMENU',
+    plateCheck = 'G',
+    clearMarked = 'BACK',
+}
+
+Config.TrafficScanner = {
+    enabled = true,
+    scanKey = 'LMENU',
+    stopKey = 'E',
+    checkPlateKey = 'G',
+    clearKey = 'BACK',
+    maxDistance = 45.0,
+    maxAngle = 35.0,
+    updateMs = 350,
+    requirePoliceVehicle = false,
+    ignoreEmergencyVehicles = true,
+    ignoreEmptyVehicles = true,
+    ignoreDeadDrivers = true,
+    drawMarker = true,
+    drawPlateHud = true,
+    markerType = 1,
+    markerHeight = 1.0,
+    markerSize = 1.0,
+    markerColor = { r = 255, g = 200, b = 0, a = 140 },
+    blipSprite = 225,
+    blipColor = 5,
+    markedExpireMs = 12000,
+    rescanGraceMs = 250,
+}
+
+Config.TrafficStop = {
+    pullOverTimeoutMs = 14000,
+    minStopSpeed = 1.6,
+    minStopDistance = 18.0,
+    fleeChance = {
+        wanted = 75,
+        fleeing = 100,
+        nervous = 15,
+        intoxicated = 8,
+        aggressive = 25,
+        confused = 10,
+        cooperative = 0,
+        hostile = 65,
+    },
+    behaviorIndicators = {
+        cooperative = { delayMs = 1500, indicators = true, slowFactor = 1.0 },
+        nervous = { delayMs = 3500, indicators = true, slowFactor = 0.9 },
+        intoxicated = { delayMs = 4200, indicators = false, slowFactor = 0.7 },
+        confused = { delayMs = 5500, indicators = false, slowFactor = 0.6 },
+        aggressive = { delayMs = 2000, indicators = true, slowFactor = 1.0 },
+        hostile = { delayMs = 2200, indicators = false, slowFactor = 1.0 },
+        wanted = { delayMs = 2400, indicators = false, slowFactor = 1.0 },
+        fleeing = { delayMs = 0, indicators = false, slowFactor = 1.0 },
+    },
+    fallbackFreezeMs = 2500,
+    approachDistance = 4.0,
+    sirenSignalMs = 4000,
 }
 
 Config.Target = {

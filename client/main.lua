@@ -180,7 +180,8 @@ end)
 RegisterNetEvent('clp_lspdfr:client:cleanupDuty', function()
     C.dispatchOffer = nil
     C.activeCallout = nil
-    C.trafficStop = nil
+    if C.ClearLocalTrafficStop then C.ClearLocalTrafficStop() else C.trafficStop = nil end
+    if C.ClearMarkedVehicle then C.ClearMarkedVehicle(true) end
     C.CleanupEntities()
     if C.SyncNui then C.SyncNui() end
 end)
@@ -200,6 +201,9 @@ end)
 
 AddEventHandler('onClientResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
+    if C.ClearLocalTrafficStop then C.ClearLocalTrafficStop() else C.trafficStop = nil end
+    if C.ClearMarkedVehicle then C.ClearMarkedVehicle(true) end
     if C.RemoveTargets then C.RemoveTargets() end
     C.CleanupEntities()
+    if C.ClearBlips then C.ClearBlips() end
 end)

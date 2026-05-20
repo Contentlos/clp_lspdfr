@@ -433,3 +433,44 @@ th {
     flex-wrap: wrap;
   }
 }
+
+/* Traffic Scanner HUD - always visible while a vehicle is marked */
+.scanner-hud {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 50;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 10px 14px;
+  background: rgba(12, 17, 23, 0.82);
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: Inter, Segoe UI, Arial, sans-serif;
+  font-size: 13px;
+  pointer-events: none;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.scanner-hud strong {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--amber);
+  margin-bottom: 4px;
+}
+
+.scanner-hud p {
+  margin: 2px 0;
+}
+
+.scanner-hud .hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.button-row button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

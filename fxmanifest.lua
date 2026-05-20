@@ -35,6 +35,7 @@ client_scripts {
     'client/nui.lua',
     'client/duty.lua',
     'client/patrol.lua',
+    'client/traffic_scanner.lua',
     'client/traffic_stop.lua',
     'client/npc_ai.lua',
     'client/callout_runtime.lua',
