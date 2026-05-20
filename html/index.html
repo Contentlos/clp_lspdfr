@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLP LSPDFR</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="closed">
+  <aside id="dispatchHud" class="dispatch-hud hidden" aria-live="polite"></aside>
+
+  <main id="app" class="tablet" aria-label="CLP LSPDFR Einsatztablet">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">CLP LSPDFR</p>
+        <h1>Polizei-MDT</h1>
+      </div>
+      <div class="top-actions">
+        <span id="connection" class="status-pill">Nicht verbunden</span>
+        <button class="icon-btn" data-action="close" title="Schliessen">X</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Navigation">
+      <button data-tab="dashboard" class="active">Uebersicht</button>
+      <button data-tab="dispatch">Funk</button>
+      <button data-tab="traffic">Verkehrskontrolle</button>
+      <button data-tab="person">Personensuche</button>
+      <button data-tab="plate">Kennzeichen</button>
+      <button data-tab="callouts">Einsaetze</button>
+      <button data-tab="tickets">Strafzettel</button>
+      <button data-tab="arrests">Festnahmen</button>
+      <button data-tab="evidence">Beweise</button>
+      <button data-tab="officer">Beamter</button>
+      <button data-tab="admin">Verwaltung</button>
+    </nav>
+
+    <section id="view" class="view"></section>
+  </main>
+
+  <aside id="toasts" class="toasts" aria-live="polite"></aside>
+  <script src="script.js"></script>
+</body>
+</html>
